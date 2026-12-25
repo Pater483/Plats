@@ -49,6 +49,9 @@
   .resa-text { font-size: 10px; font-family: monospace; color: #6B6355; letter-spacing: 0.03em; }
   .resa-time { opacity: 0.65; margin-right: 5px; }
 
+  .moete { display: inline-flex; align-items: center; gap: 8px; background: #1F4E9C; color: #fff; border-radius: 3px; padding: 6px 12px; font-size: 12px; font-family: monospace; letter-spacing: 0.03em; }
+  .moete-time { opacity: 0.75; }
+
   .footer { margin-top: 56px; padding-top: 18px; border-top: 1px solid #DDD8CE; display: flex; justify-content: space-between; font-size: 10px; color: #9C9080; font-family: monospace; letter-spacing: 0.06em; }
 
   @media (max-width: 480px) {
@@ -65,7 +68,7 @@
   <div class="header">
     <div>
       <h1>Patriks schema</h1>
-      <div class="sub">Närmaste 180 dagarna · Plats & Resor</div>
+      <div class="sub">Närmaste 360 dagarna · Plats & Resor</div>
     </div>
     <div class="updated">Uppdaterat<br>25 dec 2026</div>
   </div>
@@ -93,24 +96,32 @@ const PLATS = [
   { start: "2027-01-07", end: "2027-01-17", title: "Klippen!" },
   { start: "2027-01-18", end: "2027-01-22", title: "Malmö!" },
   { start: "2027-01-23", end: "2027-02-06", title: "ESTEPONA!" },
+  { start: "2027-02-15", end: "2027-02-21", title: "MALMÖ!" },
   { start: "2027-02-25", end: "2027-02-28", title: "Enafors Prel" },
   { start: "2027-03-01", end: "2027-03-07", title: "Malmö PREL" },
   { start: "2027-03-10", end: "2027-03-14", title: "Klippen Prel" },
   { start: "2027-03-15", end: "2027-03-16", title: "Enafors Prel" },
   { start: "2027-03-17", end: "2027-03-21", title: "ENAFORS!" },
   { start: "2027-06-07", end: "2027-06-13", title: "Malmö!" },
+  { start: "2027-08-15", end: "2027-08-17", title: "MALMÖ!" },
+  { start: "2027-08-25", end: "2027-08-30", title: "MALMÖ!" },
 ];
 
 const RESOR = [
   { date: "2027-01-07", time: "06:30", title: "Bil till Norrland", icon: "🚗" },
   { date: "2027-01-18", time: "06:30", title: "Bil till Malmö", icon: "🚗" },
   { date: "2027-01-23", time: "15:30", title: "SK587 Copenhagen – Malaga", icon: "✈️" },
-  { date: "2027-02-18", time: "18:00", title: "Styrelsemöte MÖZ AB Q3", icon: "📋" },
   { date: "2027-03-07", time: "06:00", title: "Bil till Norrland", icon: "🚗" },
-  { date: "2027-04-08", time: "18:00", title: "PREL Förbokslutsmöte MÖZ AB", icon: "📋" },
-  { date: "2027-05-13", time: "18:00", title: "PREL Bokslutsmöte MÖZ AB (vid behov)", icon: "📋" },
-  { date: "2027-06-10", time: "18:00", title: "PREL Styrelsemöte MÖZ AB, årsredovisning", icon: "📋" },
-  { date: "2027-06-24", time: "18:00", title: "PREL Årsstämma MÖZ AB", icon: "📋" },
+];
+
+const MOTEN = [
+  { date: "2027-02-18", time: "18:00", title: "Styrelsemöte MÖZ AB Q3" },
+  { date: "2027-04-08", time: "18:00", title: "PREL Förbokslutsmöte MÖZ AB" },
+  { date: "2027-05-13", time: "18:00", title: "PREL Bokslutsmöte MÖZ AB (vid behov)" },
+  { date: "2027-06-10", time: "18:00", title: "PREL Styrelsemöte MÖZ AB, årsredovisning" },
+  { date: "2027-06-24", time: "18:00", title: "PREL Årsstämma MÖZ AB" },
+  { date: "2027-08-25", time: "18:00", title: "PREL Styrelsemöte MÖZ AB Q1, strategi och mål" },
+  { date: "2027-11-25", time: "18:00", title: "PREL Styrelsemöte MÖZ AB Q2" },
 ];
 
 const COLORS = {
@@ -182,6 +193,18 @@ function buildPeriods(from, days) {
   return periods;
 }
 
+function addMoten(periods, from, days) {
+  const end = new Date(from.getTime()+days*86400000);
+  const ms = MOTEN.map(m=>({m, d:toDate(m.date)})).filter(x=>x.d>=from && x.d<=end).sort((a,b)=>a.d-b.d);
+  for (const {m,d} of ms) {
+    const row = {meeting:m, start:d, end:new Date(d.getTime()+86400000), title:m.title, resor:[]};
+    let idx = periods.findIndex(p=>!p.meeting && p.end>d);
+    while (idx>=0 && idx+1<periods.length && periods[idx+1].meeting && periods[idx+1].start<=d) idx++;
+    periods.splice(idx>=0?idx+1:periods.length, 0, row);
+  }
+  return periods;
+}
+
 const TODAY = new Date(); TODAY.setHours(0,0,0,0);
 const dayMap = buildDayMap();
 const todayLoc = dayMap[dateKey(TODAY)]||"Oklart";
@@ -198,10 +221,21 @@ if (todayLoc==="Oklart") {
   todayDiv.innerHTML=`<span class="today-loc">${display}${status==="prel"?'<span class="today-prel">prel</span>':""}</span>`;
 }
 
-const periods = buildPeriods(new Date(TODAY.getTime()+86400000), 179);
+const periods = addMoten(buildPeriods(new Date(TODAY.getTime()+86400000), 359), new Date(TODAY.getTime()+86400000), 359);
 const tl = document.getElementById("timeline");
 
 periods.forEach((p,i) => {
+  if (p.meeting) {
+    const div=document.createElement("div");
+    div.className="period";
+    div.innerHTML=`
+      <div class="date-col">${formatRange(p.start,p.end)}</div>
+      <div class="line-col"><div class="dot"></div>${i<periods.length-1?'<div class="line-seg"></div>':""}</div>
+      <div class="content-col${i===periods.length-1?" last":""}"><span class="moete">📋 <span class="moete-time">${p.meeting.time}</span>${p.meeting.title}</span></div>`;
+    tl.appendChild(div);
+    setTimeout(()=>div.classList.add("visible"), 60+i*50);
+    return;
+  }
   const isOklart = p.title==="Oklart";
   const {name,status} = isOklart ? {name:"Oklart",status:"none"} : parseTitle(p.title);
   const col = isOklart ? {} : getColor(name);
